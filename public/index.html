@@ -1,243 +1,195 @@
 <!DOCTYPE html>
 <html lang="de">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Bunt-Schach Multiplayer</title>
-  <style>
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: system-ui, -apple-system, sans-serif;
-      background: #121216;
-      color: #f4f4f8;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      padding: 12px;
-      gap: 10px;
-    }
-    #roomBar, #controls {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      align-items: center;
-      justify-content: center;
-      background: #1e1e26;
-      padding: 10px 12px;
-      border-radius: 10px;
-      width: 100%;
-      max-width: 560px;
-    }
-    input, select, button {
-      padding: 8px 10px;
-      border-radius: 8px;
-      border: 1px solid #353545;
-      background: #292935;
-      color: #fff;
-      font-size: 14px;
-    }
-    button { cursor: pointer; background: #4f46e5; border: none; font-weight: 600; }
-    button:disabled { opacity: 0.45; cursor: not-allowed; }
-    #info { font-weight: 600; text-align: center; max-width: 560px; }
-    #board {
-      display: grid;
-      grid-template-columns: repeat(8, 1fr);
-      width: min(92vw, 440px);
-      height: min(92vw, 440px);
-      border: 3px solid #353545;
-      border-radius: 8px;
-      overflow: hidden;
-    }
-    .sq {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: clamp(24px, 6vw, 38px);
-      user-select: none;
-      position: relative;
-    }
-    .light { background: #f0d9b5; color: #1a1a1a; }
-    .dark { background: #b58863; color: #1a1a1a; }
-    .sel { outline: 3px solid #22c55e; outline-offset: -3px; }
-    .badge {
-      position: absolute;
-      bottom: 2px;
-      right: 3px;
-      font-size: 10px;
-      background: rgba(0,0,0,0.65);
-      color: #fff;
-      padding: 1px 4px;
-      border-radius: 4px;
-    }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bunt-Schach</title>
+<style>
+  body { margin:0; min-height:100vh; font-family:system-ui,sans-serif; text-align:center; color:#fff;
+    background:linear-gradient(135deg,#ff6b6b,#feca57,#48dbfb,#ff9ff3,#54a0ff); background-size:400% 400%; animation:bg 12s ease infinite; }
+  @keyframes bg { 0%{background-position:0% 50%} 50%{background-position:100% 50%} 100%{background-position:0% 50%} }
+  h1 { font-size:24px; margin:10px 0 2px; text-shadow:2px 2px 0 #0004; }
+  #info { min-height:26px; margin:6px; font-weight:700; text-shadow:1px 1px 0 #0005; }
+  .room-bar { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:6px; max-width:480px; margin:6px auto; }
+  #roomInput { font-size:15px; font-weight:700; padding:9px 12px; border-radius:12px; border:0; width:150px; color:#111; background:#fff; }
+  .clock { width:min(96vw,480px); box-sizing:border-box; margin:6px auto; padding:8px 14px; border-radius:14px;
+    background:#0005; display:flex; justify-content:space-between; align-items:center; font-weight:700; border:3px solid transparent; }
+  .clock.on { border-color:#fff; background:#00b894cc; }
+  .clock.low .time { color:#ff4d4d; }
+  .time { font-size:30px; font-variant-numeric:tabular-nums; }
+  #board { display:grid; grid-template-columns:repeat(8,1fr); width:min(96vw,480px); margin:8px auto;
+    border:4px solid #fff; border-radius:10px; overflow:hidden; box-shadow:0 6px 0 #0004; }
+  .sq { aspect-ratio:1; display:flex; align-items:center; justify-content:center; font-size:min(9vw,44px); cursor:pointer; user-select:none; }
+  .l { background:#ffd6e8; } .d { background:#a0c4ff; }
+  .W { color:#ff9f1c; text-shadow:0 0 2px #000,0 0 2px #000,0 0 3px #000; }
+  .B { color:#7b2cbf; text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff; }
+  .sel { outline:4px solid #ff3d71; outline-offset:-4px; }
+  .kb { width:84%; height:84%; border-radius:50%; display:flex; align-items:center; justify-content:center;
+    font-size:.7em; text-shadow:none; border:3px solid #fff; box-sizing:border-box; overflow:hidden; }
+  .kimg { width:100%; height:100%; object-fit:cover; }
+  button, select { font-size:16px; font-weight:700; border:0; border-radius:12px; padding:10px 16px; margin:4px; color:#fff; background:#6c5ce7; box-shadow:0 3px 0 #0004; cursor:pointer; }
+  #stop { background:#00b894; font-size:20px; padding:14px 26px; }
+  #stop:disabled { background:#636e72; opacity:.6; }
+  select { background:#e17055; }
+  #picker { position:fixed; inset:0; z-index:10; overflow:auto; padding:12px;
+    background:linear-gradient(135deg,#341f97,#ee5a24,#f368e0); }
+  #skins { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; max-width:420px; margin:12px auto; }
+  .skin { display:flex; flex-direction:column; align-items:center; gap:6px; margin:0; padding:10px 4px; background:#0006; border:3px solid transparent; }
+  .skin.on { border-color:#fff; background:#0009; }
+  .se { width:54px; height:54px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:30px; border:3px solid #fff; }
+  #go { font-size:22px; padding:14px 34px; background:#00b894; }
+</style>
 </head>
 <body>
-  <div id="roomBar">
-    <input id="roomInput" type="text" placeholder="Raum-Code (z. B. AB12CD)" maxlength="20" />
-    <button id="joinBtn" type="button">Raum beitreten</button>
-    <button id="shareBtn" type="button">Link kopieren</button>
-  </div>
+<div id="picker">
+  <h1>Wähle deinen König-Skin</h1>
+  <div>Gilt nur für deinen König, alle anderen Figuren bleiben normal.</div>
+  <div id="skins"></div>
+  <button id="go">Los geht's!</button>
+</div>
+<h1>&#9818; Bunt-Schach</h1>
+<div class="room-bar">
+  <input id="roomInput" maxlength="20" placeholder="Raum-Code">
+  <button id="joinRoom">Raum beitreten</button>
+  <button id="copy">Link kopieren</button>
+</div>
+<div id="info">Verbinde...</div>
+<div id="topBox" class="clock"><span id="topName"></span><span id="topTime" class="time"></span></div>
+<div id="board"></div>
+<div id="botBox" class="clock"><span id="botName"></span><span id="botTime" class="time"></span></div>
+<button id="stop">&#9201; Zeit stoppen</button><br>
+<select id="mins"><option value="1">1 Min</option><option value="3">3 Min</option><option value="5" selected>5 Min</option><option value="10">10 Min</option></select>
+<button id="reset">Neues Spiel</button>
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const SKINS = [
+  { id:'standard', name:'Standard', e:'\u265A', c:'#b2bec3' },
+  { id:'luffy',    name:'Luffy',    e:'\uD83D\uDC52', c:'#ff4757' },
+  { id:'zoro',     name:'Zoro',     e:'\u2694\uFE0F', c:'#2ed573' },
+  { id:'goku',     name:'Son Goku', e:'\uD83E\uDD4B', c:'#ff9f1a' },
+  { id:'vegeta',   name:'Vegeta',   e:'\uD83D\uDC51', c:'#3742fa' },
+  { id:'naruto',   name:'Naruto',   e:'\uD83C\uDF65', c:'#ffa502' },
+  { id:'sasuke',   name:'Sasuke',   e:'\u26A1', c:'#5352ed' },
+  { id:'gojo',     name:'Gojo',     e:'\uD83D\uDD76\uFE0F', c:'#70a1ff' },
+  { id:'tanjiro',  name:'Tanjiro',  e:'\uD83C\uDF0A', c:'#1e9e6a' },
+];
+const G = { K:'\u265A', Q:'\u265B', R:'\u265C', B:'\u265D', N:'\u265E', P:'\u265F' };
+const $ = (id) => document.getElementById(id);
+const skinOf = (id) => SKINS.find((s) => s.id === id) || SKINS[0];
+const bad = new Set();
+let chosen = 'standard';
+try { chosen = localStorage.getItem('skin') || 'standard'; } catch (e) {}
 
-  <div id="controls">
-    <select id="skinSelect">
-      <option value="standard">Standard</option>
-      <option value="anime">Anime</option>
-      <option value="neon">Neon</option>
-    </select>
-    <button id="stop" type="button" disabled>Zeit stoppen</button>
-  </div>
+function cleanRoom(raw) {
+  const cleaned = String(raw || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 20);
+  return cleaned || Math.random().toString(36).slice(2, 8).toUpperCase();
+}
 
-  <div id="info">Verbinde mit Server...</div>
-  <div id="board"></div>
+function setRoomUrl(code) {
+  const url = new URL(location.href);
+  url.searchParams.set('room', code);
+  url.hash = '';
+  history.replaceState({}, '', url.toString());
+}
 
-  <script src="/socket.io/socket.io.js"></script>
-  <script>
-    const socket = io();
-    const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+let room = cleanRoom(params.get('room') || location.hash.slice(1));
+setRoomUrl(room);
+$('roomInput').value = room;
 
-    const GLYPHS = {
-      standard: { K: "♔", Q: "♕", R: "♖", B: "♗", N: "♘", P: "♙", k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" },
-      anime:    { K: "👑", Q: "✨", R: "🏯", B: "🔮", N: "⚡", P: "🌸", k: "魔王", q: "🌙", r: "🗡️", b: "🔥", n: "🐺", p: "⚔️" },
-      neon:     { K: "💠", Q: "💎", R: "🟦", B: "🟪", N: "🟩", P: "🔸", k: "🔴", q: "🟣", r: "🟥", b: "🟠", n: "🟢", p: "🔹" }
-    };
+const socket = io();
+let color = null, st = null, sel = null, started = false;
 
-    const params = new URLSearchParams(location.search);
-    let room = (params.get("room") || "DEFAULT").toUpperCase();
-    $("roomInput").value = room;
+function buildPicker() {
+  const box = $('skins');
+  box.innerHTML = '';
+  SKINS.forEach((s) => {
+    const b = document.createElement('button');
+    b.className = 'skin' + (s.id === chosen ? ' on' : '');
+    const e = document.createElement('span');
+    e.className = 'se'; e.style.background = s.c; e.style.overflow = 'hidden';
+    if (s.id !== 'standard' && !bad.has(s.id)) {
+      const im = new Image(); im.className = 'kimg';
+      im.onerror = () => { bad.add(s.id); im.remove(); e.textContent = s.e; };
+      im.src = 'skins/' + s.id + '.png'; e.appendChild(im);
+    } else e.textContent = s.e;
+    const n = document.createElement('span');
+    n.textContent = s.name;
+    b.append(e, n);
+    b.onclick = () => { chosen = s.id; buildPicker(); };
+    box.appendChild(b);
+  });
+}
+buildPicker();
 
-    let st = null;
-    let color = "spectator";
-    let sel = null;
-    let lastKey = "";
+function join() {
+  room = cleanRoom($('roomInput').value \vert{}\vert{} room);$('roomInput').value = room;
+  setRoomUrl(room);
+  st = null;
+  sel = null;
+  socket.emit('join', { room, skin: chosen });
+}
 
-    function joinRoom(newRoom) {
-      const code = (newRoom || $("roomInput").value || "DEFAULT").trim().toUpperCase();
-      room = code;
-      $("roomInput").value = code;
-      const url = new URL(location.href);
-      url.searchParams.set("room", code);
-      history.replaceState({}, "", url);
-      sel = null;
-      socket.emit("joinRoom", { room: code, skin: $("skinSelect").value });
+$('go').onclick = () => {
+  try { localStorage.setItem('skin', chosen); } catch (e) {}
+  $('picker').style.display = 'none';
+  started = true;
+  join();
+};
+
+$('joinRoom').onclick = () => {
+  started = true;
+  join();
+};
+
+socket.on('connect', () => { if (started) join(); });
+socket.on('color', (c) => { color = c; render(); });
+socket.on('state', (s) => { if (!st || st.fen !== s.fen || s.over) sel = null; st = s; render(); });
+$('copy').onclick = () => { setRoomUrl(room); navigator.clipboard.writeText(location.href); };$('reset').onclick = () => socket.emit('reset', $('mins').value);$('stop').onclick = () => socket.emit('press');
+
+function fmt(ms) {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+}
+function setClock(pos, c) {
+  $(pos + 'Box').className = 'clock' + (st.running === c ? ' on' : '') + (st.ms[c] < 10000 ? ' low' : '');
+  $(pos + 'Name').textContent = (c === 'w' ? '\uD83D\uDFE0 Wei\u00DF' : '\uD83D\uDFE3 Schwarz') + (c === color ? ' (du)' : '');
+  $(pos + 'Time').textContent = fmt(st.ms[c]);
+}
+function kingBadge(sk) {
+  const w = document.createElement('span');
+  w.className = 'kb';
+  w.style.background = sk.c;
+  if (!bad.has(sk.id)) {
+    const im = new Image(); im.className = 'kimg';
+    im.onerror = () => { bad.add(sk.id); im.remove(); w.textContent = sk.e; };
+    im.src = 'skins/' + sk.id + '.png';
+    w.appendChild(im);
+  } else w.textContent = sk.e;
+  return w;
+}
+function drawBoard() {
+  const rows = st.fen.split(' ')[0].split('/');
+  const grid = rows.map((r) => [...r].flatMap((ch) => (/\d/.test(ch) ? Array(+ch).fill('') : [ch])));
+  const el = $('board');
+  el.innerHTML = '';
+  const flip = color === 'b';
+  for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) {
+    const r = flip ? 7 - i : i, c = flip ? 7 - j : j;
+    const name = 'abcdefgh'[c] + (8 - r);
+    const p = grid[r][c];
+    const d = document.createElement('div');
+    d.className = 'sq ' + ((r + c) % 2 ? 'd' : 'l') + (sel === name ? ' sel' : '')
+      + (p ? (p === p.toUpperCase() ? ' W' : ' B') : '');
+    if (p) {
+      const sk = (p === 'K' || p === 'k') ? skinOf(st.skins && st.skins[p === 'K' ? 'w' : 'b']) : null;
+      if (sk && sk.id !== 'standard') d.appendChild(kingBadge(sk));
+      else d.textContent = G[p.toUpperCase()] + '\uFE0E';
     }
-
-    $("joinBtn").onclick = () => joinRoom($("roomInput").value);
-    $("shareBtn").onclick = async () => {
-      const link = `${location.origin}/?room=${encodeURIComponent(room)}`;
-      try { await navigator.clipboard.writeText(link); } catch (_) {}
-      $("info").textContent = `Link kopiert: ${link}`;
-    };
-    $("skinSelect").onchange = () => {
-      socket.emit("setSkin", { room, skin: $("skinSelect").value });
-      lastKey = "";
-      render();
-    };
-    $("stop").onclick = () => socket.emit("stopClock", { room });
-
-    function sqName(r, c, flip) {
-      const file = flip ? 7 - c : c;
-      const rank = flip ? r : 7 - r;
-      return "abcdefgh"[file] + (rank + 1);
-    }
-
-    function parseFenBoard(fen) {
-      const rows = (fen || "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR").split(" ")[0].split("/");
-      const grid = [];
-      for (let r = 0; r < 8; r++) {
-        const row = [];
-        for (const ch of rows[r]) {
-          if (/[1-8]/.test(ch)) {
-            for (let i = 0; i < Number(ch); i++) row.push(null);
-          } else {
-            row.push(ch);
-          }
-        }
-        grid.push(row);
-      }
-      return grid;
-    }
-
-    function drawBoard() {
-      const boardEl = $("board");
-      boardEl.innerHTML = "";
-      const flip = color === "b";
-      const grid = parseFenBoard(st.fen);
-      const skins = st.skins || {};
-
-      for (let r = 0; r < 8; r++) {
-        for (let c = 0; c < 8; c++) {
-          const name = sqName(r, c, flip);
-          const fileIdx = "abcdefgh".indexOf(name[0]);
-          const rankIdx = Number(name[1]) - 1;
-          const isLight = (fileIdx + rankIdx) % 2 === 1;
-
-          const d = document.createElement("div");
-          d.className = `sq ${isLight ? "light" : "dark"}${sel === name ? " sel" : ""}`;
-
-          const piece = grid[7 - rankIdx][fileIdx];
-          if (piece) {
-            const pColor = piece === piece.toUpperCase() ? "w" : "b";
-            const sk = skins[pColor] || $("skinSelect").value || "standard";
-            const set = GLYPHS[sk] || GLYPHS.standard;
-            d.textContent = set[piece] || GLYPHS.standard[piece];
-            if (sk !== "standard") {
-              const b = document.createElement("span");
-              b.className = "badge";
-              b.textContent = sk[0].toUpperCase();
-              d.appendChild(b);
-            }
-          }
-
-          d.onclick = () => clickSq(name);
-          boardEl.appendChild(d);
-        }
-      }
-    }
-
-    function clickSq(name) {
-      if (!st || st.over || st.turn !== color) return;
-      if (sel && sel !== name) {
-        socket.emit("move", { room, from: sel, to: name });
-        sel = null;
-      } else if (sel === name) {
-        sel = null;
-      } else {
-        sel = name;
-      }
-      render();
-    }
-
-    function render() {
-      if (!st) return;
-      $("stop").disabled = !st.running;
-      const key = `${st.fen}|${sel || ""}|${color}|${JSON.stringify(st.skins || {})}`;
-      if (key !== lastKey) {
-        lastKey = key;
-        drawBoard();
-      }
-
-      let t;
-      if (st.over) {
-        t = `Raum ${room}: ${st.result || "Spiel beendet"}`;
-      } else if (!st.white || !st.black) {
-        t = `Raum ${room}: Warte auf Gegner... Link teilen!`;
-      } else if (color === "spectator") {
-        t = `Raum ${room} (Zuschauer): ${st.turn === "w" ? "Weiß" : "Schwarz"} ist dran`;
-      } else if (st.turn === color) {
-        t = `Raum ${room}: Du bist dran (${color === "w" ? "Weiß" : "Schwarz"})`;
-      } else {
-        t = `Raum ${room}: Gegner ist dran...`;
-      }
-      $("info").textContent = t;
-    }
-
-    socket.on("connect", () => joinRoom(room));
-    socket.on("roomState", (payload) => {
-      if (payload.color) color = payload.color;
-      st = payload.state || payload;
-      render();
-    });
-  </script>
-</body>
-</html>
+    d.onclick = () => clickSq(name);
+    el.appendChild(d);
+  }
+}
+function render() {
+  if (!st) return;
+  const me = color === 'b' ? 'b' : 'w
