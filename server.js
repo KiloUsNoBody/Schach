@@ -40,6 +40,12 @@ function colorOf(room, socket) {
 }
 
 io.on('connection', (socket) => {
+  const emitRoomState = (roomId, room, assignedColor) => {
+    const payload = { state: state(room) };
+    if (assignedColor) payload.color = assignedColor;
+    io.to(roomId).emit('roomState', payload);
+  };
+
   socket.on('join', (data) => {
     const id = String((data && data.room) || '').slice(0, 20);
     const room = rooms[id] || (rooms[id] = { white: null, black: null, skins: { w: '', b: '' } });
@@ -56,6 +62,45 @@ io.on('connection', (socket) => {
     io.to(id).emit('state', state(room));
   });
 
+  socket.on('joinRoom', (data) => {
+    const id = String((data && data.room) || '').slice(0, 20).trim().toUpperCase();
+    const room = rooms[id] || (rooms[id] = { white: null, black: null, skins: { w: '', b: '' } });
+    if (!room.game) newGame(room, 5);
+
+    if (socket.data.room && socket.data.room !== id) socket.leave(socket.data.room);
+    socket.join(id);
+    socket.data.room = id;
+
+    let color = 'spectator';
+    if (!room.white) { room.white = socket.id; color = 'w'; }
+    else if (!room.black) { room.black = socket.id; color = 'b'; }
+    if (color === 'w' || color === 'b') {
+      room.skins[color] = String((data && data.skin) || '').slice(0, 20);
+    }
+
+    if (room.white && room.black && !room.running && !room.timeout && room.game.history().length === 0) {
+      room.running = 'w';
+    }
+    emitRoomState(id, room, color);
+  });
+
+  socket.on('setSkin', (data) => {
+    const id = socket.data.room;
+    const room = rooms[id];
+    if (!room) return;
+    const color = colorOf(room, socket);
+    if (color) room.skins[color] = String((data && data.skin) || '').slice(0, 20);
+    emitRoomState(id, room);
+  });
+
+  socket.on('stopClock', () => {
+    const id = socket.data.room;
+    const room = rooms[id];
+    if (!room) return;
+    room.running = null;
+    emitRoomState(id, room);
+  });
+
   socket.on('move', ({ from, to }) => {
     const room = rooms[socket.data.room];
     if (!room || room.timeout) return;
@@ -64,6 +109,7 @@ io.on('connection', (socket) => {
     try { room.game.move({ from, to, promotion: 'q' }); } catch (e) { return; }
     if (room.game.isGameOver()) room.running = null;
     io.to(socket.data.room).emit('state', state(room));
+    io.to(socket.data.room).emit('roomState', { state: state(room) });
   });
 
   socket.on('press', () => {
@@ -73,6 +119,7 @@ io.on('connection', (socket) => {
     if (!color || room.running !== color || room.game.turn() === color) return;
     room.running = other(color);
     io.to(socket.data.room).emit('state', state(room));
+    io.to(socket.data.room).emit('roomState', { state: state(room) });
   });
 
   socket.on('reset', (minutes) => {
@@ -81,6 +128,7 @@ io.on('connection', (socket) => {
     minutes = [1, 3, 5, 10].includes(Number(minutes)) ? Number(minutes) : 5;
     newGame(room, minutes);
     io.to(socket.data.room).emit('state', state(room));
+    io.to(socket.data.room).emit('roomState', { state: state(room) });
   });
 
   socket.on('disconnect', () => {
@@ -90,7 +138,10 @@ io.on('connection', (socket) => {
     if (room.white === socket.id) room.white = null;
     if (room.black === socket.id) room.black = null;
     if (!room.white && !room.black) delete rooms[id];
-    else io.to(id).emit('state', state(room));
+    else {
+      io.to(id).emit('state', state(room));
+      io.to(id).emit('roomState', { state: state(room) });
+    }
   });
 });
 
@@ -108,6 +159,7 @@ setInterval(() => {
       room.running = null;
     }
     io.to(id).emit('state', state(room));
+    io.to(id).emit('roomState', { state: state(room) });
   }
 }, 500);
 
