@@ -40,10 +40,8 @@ function colorOf(room, socket) {
 }
 
 io.on('connection', (socket) => {
-  const emitRoomState = (roomId, room, assignedColor) => {
-    const payload = { state: state(room) };
-    if (assignedColor) payload.color = assignedColor;
-    io.to(roomId).emit('roomState', payload);
+  const emitRoomState = (roomId, room) => {
+    io.to(roomId).emit('roomState', { state: state(room) });
   };
 
   socket.on('join', (data) => {
@@ -64,24 +62,38 @@ io.on('connection', (socket) => {
 
   socket.on('joinRoom', (data) => {
     const id = String((data && data.room) || '').slice(0, 20).trim().toUpperCase();
+    const previousId = socket.data.room;
+    if (previousId && previousId !== id) {
+      socket.leave(previousId);
+      const previousRoom = rooms[previousId];
+      if (previousRoom) {
+        if (previousRoom.white === socket.id) previousRoom.white = null;
+        if (previousRoom.black === socket.id) previousRoom.black = null;
+        if (!previousRoom.white && !previousRoom.black) delete rooms[previousId];
+        else emitRoomState(previousId, previousRoom);
+      }
+    }
+
     const room = rooms[id] || (rooms[id] = { white: null, black: null, skins: { w: '', b: '' } });
     if (!room.game) newGame(room, 5);
 
-    if (socket.data.room && socket.data.room !== id) socket.leave(socket.data.room);
     socket.join(id);
     socket.data.room = id;
 
-    let color = 'spectator';
-    if (!room.white) { room.white = socket.id; color = 'w'; }
-    else if (!room.black) { room.black = socket.id; color = 'b'; }
+    let color = colorOf(room, socket) || 'spectator';
+    if (color === 'spectator' && !room.white) { room.white = socket.id; color = 'w'; }
+    else if (color === 'spectator' && !room.black) { room.black = socket.id; color = 'b'; }
     if (color === 'w' || color === 'b') {
       room.skins[color] = String((data && data.skin) || '').slice(0, 20);
     }
 
     if (room.white && room.black && !room.running && !room.timeout && room.game.history().length === 0) {
       room.running = 'w';
+      room.last = Date.now();
     }
-    emitRoomState(id, room, color);
+    const payload = { state: state(room) };
+    socket.to(id).emit('roomState', payload);
+    socket.emit('roomState', { ...payload, color });
   });
 
   socket.on('setSkin', (data) => {
